@@ -336,7 +336,7 @@ export function FleetDepotPanel({
 
         {activeTab === 'providers' && (
           <div className="provider-tools">
-            <p className="provider-description">Probe the live key rotation chain (`Gemini → Groq → OpenRouter → Deterministic`). Invalid credentials or depleted credits enter cooldown automatically.</p>
+            <p className="provider-description">Probe the live key rotation chain (Gemini → Groq → OpenRouter → Deterministic). Invalid credentials or depleted credits enter cooldown automatically.</p>
             <div className="provider-probes" role="group" aria-label="Test AI provider failover">
               <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void runProbe([])}>Test Gemini</button>
               <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void runProbe(['gemini'])}>Skip Gemini · Groq</button>

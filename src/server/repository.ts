@@ -248,7 +248,7 @@ export class HybridStateRepository implements StateRepository {
             : `Firestore HTTP ${probeRes.status}`;
         logger.warn('StateRepository', 'Cloud Firestore not yet writable; falling back cleanly to memory', {
           status: probeRes.status,
-          detail: errTxt,
+          detail: sanitizeSecretPatterns(errTxt),
         });
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Firestore probe error';
@@ -257,7 +257,7 @@ export class HybridStateRepository implements StateRepository {
       }
     }
 
-    // 3. Explicit opt-in SQLite (used for isolated relational unit tests)
+    // 4. Explicit opt-in SQLite (used for isolated relational unit tests)
     if (requested === 'sqlite') {
       try {
         const resolvedPath = this.options.sqlitePath ?? ':memory:';

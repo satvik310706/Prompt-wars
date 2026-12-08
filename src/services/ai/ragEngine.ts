@@ -430,7 +430,8 @@ export function sanitizeSecretPatterns(text: string): string {
     .replace(/\bsk-or-v1-[A-Za-z0-9_-]{16,}/g, '[REDACTED_KEY]')
     .replace(/\bsk-[A-Za-z0-9_-]{16,}/g, '[REDACTED_KEY]')
     .replace(/\bBearer\s+[A-Za-z0-9._-]{12,}/gi, 'Bearer [REDACTED_TOKEN]')
-    .replace(/\bpostgres(?:ql)?:\/\/[^:\s]+:[^@\s]+@/gi, 'postgresql://[REDACTED]:[REDACTED]@');
+    .replace(/\bpostgres(?:ql)?:\/\/[^:\s]+:[^@\s]+@/gi, 'postgresql://[REDACTED]:[REDACTED]@')
+    .replace(/([?&](?:auth|key|token|api_key)=)[^&\s"']+/gi, '$1[REDACTED]');
 }
 
 /**

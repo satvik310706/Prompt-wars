@@ -154,6 +154,9 @@ export function LocationBar({
 
       {choices.length > 0 && (
         <div className="city-results" role="group" aria-label="Matching cities">
+          <span className="visually-hidden" role="status" aria-live="polite">
+            {choices.length} matching {choices.length === 1 ? 'place' : 'places'} found.
+          </span>
           {choices.map((city) => {
             const label = [city.name, city.admin1, city.country].filter(Boolean).join(', ');
             return (

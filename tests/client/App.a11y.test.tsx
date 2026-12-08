@@ -257,7 +257,11 @@ describe('AEGIS-Swarm Mission Control UI and accessibility', () => {
 
     fireEvent.click(screen.getByRole('link', { name: /Operations/i }));
     await screen.findByRole('tablist', { name: /Operational data views/i });
-    expect(screen.getByRole('tab', { name: /Swarm feed/i })).toHaveAttribute('aria-selected', 'true');
+    const swarmTab = screen.getByRole('tab', { name: /Swarm feed/i });
+    expect(swarmTab).toHaveAttribute('aria-selected', 'true');
+    // WAI-ARIA keyboard arrow navigation across tabs
+    fireEvent.keyDown(swarmTab, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: /Approval center/i })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByRole('tab', { name: /Approval center/i }));
     expect(screen.getByRole('tabpanel')).toHaveTextContent(/Human-in-the-Loop Dispatch Control/i);
     fireEvent.click(screen.getByRole('tab', { name: /Depots/i }));

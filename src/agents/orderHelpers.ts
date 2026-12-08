@@ -1,12 +1,37 @@
 import {
   ExecutionMode,
   ReliefOrder,
+  RequestedItem,
   RoutePlan,
   StockAllocation,
   SwarmStateSnapshot,
+  UnmetDemandItem,
   Vehicle,
 } from '../shared/types';
 import { RoutingAgent } from './routingAgent';
+
+export function buildUnmetDemand(
+  requestedItems: RequestedItem[],
+  committed: StockAllocation[],
+  reason: string
+): UnmetDemandItem[] {
+  const counts = new Map<string, number>();
+  for (const a of committed) counts.set(a.category, (counts.get(a.category) ?? 0) + a.quantity);
+  const out: UnmetDemandItem[] = [];
+  for (const item of requestedItems) {
+    const allocated = counts.get(item.category) ?? 0;
+    if (allocated < item.quantity) {
+      out.push({
+        category: item.category,
+        requested: item.quantity,
+        allocated,
+        shortfall: item.quantity - allocated,
+        reason,
+      });
+    }
+  }
+  return out;
+}
 
 export function recordOrderInRingBuffer(
   orders: ReliefOrder[],

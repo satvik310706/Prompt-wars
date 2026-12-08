@@ -422,5 +422,16 @@ describe('Express API Integration & Security Suite', () => {
     expect(vercelHealth.status).toBe(200);
     expect(vercelHealth.body.service).toBe('aegis-swarm');
     vercelServer.close();
+
+    // 404 / 409 error handling on reject/cancel & URL query-param redaction
+    const missingReject = await request(app).post('/api/orders/ord-99999999/reject').send({});
+    expect(missingReject.status).toBe(404);
+    const missingCancel = await request(app).post('/api/orders/ord-99999999/cancel').send({});
+    expect(missingCancel.status).toBe(404);
+
+    const { sanitizeSecretPatterns } = await import('../../src/services/ai/ragEngine');
+    expect(sanitizeSecretPatterns('https://db.example.com/state.json?auth=superSecretToken123&key=myApiKey99')).toBe(
+      'https://db.example.com/state.json?auth=[REDACTED]&key=[REDACTED]'
+    );
   });
 });

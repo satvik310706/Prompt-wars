@@ -33,7 +33,7 @@ interface UseSwarmActionsDeps {
  * error banner, and Firestore-mirroring handling.
  */
 export function useSwarmActions({
-  snapshot,
+  snapshot: _snapshot,
   authHeaders,
   setBusy,
   setBanner,
@@ -210,7 +210,7 @@ export function useSwarmActions({
       { method: 'POST', headers: authHeaders(), body: JSON.stringify({ simulateSkipProviders: skip }) },
       'Provider check failed',
       (data) => {
-        if (snapshot) setSnapshot({ ...snapshot, providers: data.providers });
+        setSnapshot((prev) => (prev ? { ...prev, providers: data.providers } : prev));
       }
     );
     if (!result) {

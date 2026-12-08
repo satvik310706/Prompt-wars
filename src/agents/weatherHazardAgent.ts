@@ -100,11 +100,15 @@ export class WeatherHazardAgent {
 
     for (const vehicle of vehicles) {
       if (vehicle.status !== 'EN_ROUTE' && vehicle.status !== 'REROUTED') continue;
-      const currentZoneIdx = vehicle.activeRouteZoneIds.lastIndexOf(vehicle.currentZoneId);
-      const remainingEdgeIds =
-        currentZoneIdx >= 0
-          ? vehicle.activeRouteEdgeIds.slice(currentZoneIdx)
-          : vehicle.activeRouteEdgeIds;
+      const progressRatio =
+        vehicle.totalRouteMinutes > 0
+          ? Math.max(0, Math.min(1, 1 - vehicle.remainingMinutes / vehicle.totalRouteMinutes))
+          : 0;
+      const edgeStartIdx = Math.min(
+        Math.max(0, vehicle.activeRouteEdgeIds.length - 1),
+        Math.floor(progressRatio * vehicle.activeRouteEdgeIds.length)
+      );
+      const remainingEdgeIds = vehicle.activeRouteEdgeIds.slice(edgeStartIdx);
       const hitsDanger = remainingEdgeIds.some((edgeId) => {
         const edge = edgesById.get(edgeId);
         if (!edge) return false;

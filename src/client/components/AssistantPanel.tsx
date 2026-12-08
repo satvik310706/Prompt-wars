@@ -322,6 +322,7 @@ export function AssistantPanel({
                   key={ord.id}
                   type="button"
                   className={`filter-chip ${selectedOrderIdx === idx ? 'is-selected' : ''}`}
+                  aria-label={`Order ${idx + 1}: ${ord.targetZoneName}, ${ord.status} (${ord.id})`}
                   onClick={() => setSelectedOrderIdx(idx)}
                 >
                   #{idx + 1} {ord.targetZoneName.split(' ')[0]}

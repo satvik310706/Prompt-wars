@@ -404,5 +404,86 @@ describe('AEGIS-Swarm Multi-Agent Core', () => {
       expect(coordinator.injectScenario('cyclone_squall').snapshot.edges.some((e) => e.status !== 'CLEAR')).toBe(true);
       expect(coordinator.injectScenario('medical_surge_island').snapshot.orders.length).toBeGreaterThanOrEqual(0);
     });
+
+    it('handles RoutingAgent repositioning, HAZARD vehicle filtering, range limits, Supervisor FAIL, and HOLD bulletins', async () => {
+      const routing = new RoutingAgent();
+      const snapshot = createInitialSnapshot();
+
+      // 1. Repositioning when stationed vehicle is away from depot
+      const stationedTruck = {
+        ...snapshot.vehicles.find((v) => v.vehicleClass === 'cargo_truck')!,
+        currentZoneId: 'zone-highlands',
+      };
+      const repoPlan = routing.assignVehicleForDepot(
+        'zone-hub-kkd',
+        'zone-riverbend',
+        100,
+        false,
+        [stationedTruck],
+        snapshot.zones,
+        snapshot.edges,
+        new Set<string>()
+      );
+      expect(repoPlan).not.toBeNull();
+      expect(repoPlan?.zonePath[0]).toBe('zone-highlands');
+
+      // 2. HAZARD edge penalizes standard cargo_truck safetyScore relative to amphibious_4x4
+      const hazardEdges = snapshot.edges.map((e) => ({ ...e, status: 'HAZARD' as const }));
+      const truck = snapshot.vehicles.find((v) => v.vehicleClass === 'cargo_truck')!;
+      const amphib = snapshot.vehicles.find((v) => v.vehicleClass === 'amphibious_4x4')!;
+      const truckHazardPlan = routing.findSafestPath('zone-hub-kkd', 'zone-harbor', truck, snapshot.zones, hazardEdges);
+      const amphibHazardPlan = routing.findSafestPath('zone-hub-kkd', 'zone-harbor', amphib, snapshot.zones, hazardEdges);
+      expect(truckHazardPlan).not.toBeNull();
+      expect(amphibHazardPlan).not.toBeNull();
+      expect(truckHazardPlan!.safetyScore).toBeLessThan(amphibHazardPlan!.safetyScore);
+
+      // 3. Range cap blocks infeasible long routes
+      const shortRange = { ...amphib, rangeKm: 5 };
+      expect(routing.findSafestPath('zone-hub-kkd', 'zone-riverbend', shortRange, snapshot.zones, snapshot.edges)).toBeNull();
+
+      // 4. SupervisorAgent FAIL branch & CommunicationAgent HOLD bulletin
+      const { SupervisorAgent } = await import('../../src/agents/supervisorAgent');
+      const { CommunicationAgent } = await import('../../src/agents/communicationAgent');
+      const supervisor = new SupervisorAgent();
+      const comms = new CommunicationAgent();
+      const closedEdge = snapshot.edges[0]!;
+      const failedReport = supervisor.validatePlan({
+        targetZoneName: 'Harbor Ward',
+        coldChainRequired: true,
+        allocations: [{ depotId: 'depot-highland', depotName: 'Highland', zoneId: 'zone-highlands', category: 'insulin_cold_chain', quantity: 10, weightKg: 4 }],
+        unmetDemand: [],
+        routes: [{
+          vehicleId: truck.id,
+          vehicleCallsign: truck.callsign,
+          vehicleClass: truck.vehicleClass,
+          fromZoneId: 'zone-highlands',
+          toZoneId: 'zone-harbor',
+          zonePath: ['zone-highlands', 'zone-harbor'],
+          edgeIds: [closedEdge.id],
+          legs: [],
+          totalDistanceKm: 20,
+          estimatedMinutes: 30,
+          safetyScore: 0,
+          googleMapsNavUrl: 'https://maps.google.com',
+        }],
+        excludedRoads: [],
+        depots: snapshot.depots,
+        vehicles: snapshot.vehicles,
+        weatherSource: 'simulation',
+      });
+      expect(failedReport.recommendation).toBe('REJECTED');
+
+      const holdBulletin = comms.draftBulletin({
+        orderId: 'ord-holdtest',
+        targetZoneName: 'Harbor Ward',
+        urgency: 'CRITICAL',
+        status: 'BLOCKED',
+        allocations: [],
+        unmetDemand: [],
+        routes: [],
+        excludedRoads: [],
+      });
+      expect(holdBulletin).toContain('[HOLD ord-holdtest]');
+    });
   });
 });

@@ -9,9 +9,7 @@ import {
   OperatorRole,
   ReliefOrder,
   ScenarioTriggerId,
-  StockAllocation,
   SwarmStateSnapshot,
-  UnmetDemandItem,
 } from '../shared/types';
 import { createInitialSnapshot, DEFAULT_ANCHOR_REGION, DISASTER_STORIES, SUPPLY_CATALOG } from '../shared/networkData';
 import { LLMOrchestrator, ProviderCallOptions } from '../services/ai/llmOrchestrator';
@@ -24,6 +22,7 @@ import {
   applyRoutePlanToVehicle,
   assignVehiclesForDepotAllocations,
   buildPlanningAssumptions,
+  buildUnmetDemand,
   recordOrderInRingBuffer,
 } from './orderHelpers';
 import { RoutingAgent } from './routingAgent';
@@ -341,29 +340,6 @@ export class CoordinatorAgent {
         reasoning: note,
       });
     }
-
-    const buildUnmetDemand = (
-      requestedItems: typeof triage.items,
-      committed: StockAllocation[],
-      reason: string
-    ): UnmetDemandItem[] => {
-      const counts = new Map<string, number>();
-      for (const a of committed) counts.set(a.category, (counts.get(a.category) ?? 0) + a.quantity);
-      const out: UnmetDemandItem[] = [];
-      for (const item of requestedItems) {
-        const allocated = counts.get(item.category) ?? 0;
-        if (allocated < item.quantity) {
-          out.push({
-            category: item.category,
-            requested: item.quantity,
-            allocated,
-            shortfall: item.quantity - allocated,
-            reason,
-          });
-        }
-      }
-      return out;
-    };
 
     if (invResult.allocations.length === 0) {
       const unmet = buildUnmetDemand(triage.items, [], 'No operational depot holds non-reserved stock');
