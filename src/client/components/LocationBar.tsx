@@ -115,6 +115,12 @@ export function LocationBar({
             value={query}
             maxLength={100}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && choices.length > 0) {
+                event.preventDefault();
+                setChoices([]);
+              }
+            }}
             placeholder="Find a city"
             autoComplete="off"
           />

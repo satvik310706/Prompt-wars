@@ -56,6 +56,7 @@ export function registerDispatchRoutes({
         {
           ...orderInput,
           requesterName: orderInput.requesterName ?? actor.name,
+          actorName: actor.name,
           actorRole: actor.role,
           idempotencyKey: orderInput.idempotencyKey ?? (idempHeader.length >= 4 ? idempHeader : undefined),
         },

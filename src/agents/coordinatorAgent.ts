@@ -24,6 +24,7 @@ import {
   applyRoutePlanToVehicle,
   assignVehiclesForDepotAllocations,
   buildPlanningAssumptions,
+  recordOrderInRingBuffer,
 } from './orderHelpers';
 import { RoutingAgent } from './routingAgent';
 import { advanceVehiclesInTransit } from './simulationHelpers';
@@ -216,6 +217,7 @@ export class CoordinatorAgent {
   async submitOrder(
     input: TriageInput & {
       requesterName?: string;
+      actorName?: string;
       executionMode?: ExecutionMode;
       idempotencyKey?: string;
       actorRole?: OperatorRole;
@@ -228,6 +230,7 @@ export class CoordinatorAgent {
   private async submitOrderInternal(
     input: TriageInput & {
       requesterName?: string;
+      actorName?: string;
       executionMode?: ExecutionMode;
       idempotencyKey?: string;
       actorRole?: OperatorRole;
@@ -249,6 +252,7 @@ export class CoordinatorAgent {
     const executionMode: ExecutionMode = input.executionMode ?? 'auto';
     const actorRole: OperatorRole = input.actorRole ?? 'EMERGENCY_COORDINATOR';
     const requesterName = input.requesterName ?? 'Field Dispatcher';
+    const auditActorName = input.actorName ?? requesterName;
 
     // 1. Triage & Context Agent
     const triage = await this.triageAgent.assess(input, this.state.zones, options);
@@ -287,10 +291,7 @@ export class CoordinatorAgent {
         idempotencyKey: cleanIdempKey,
         createdAt: new Date().toISOString(),
       };
-      this.state.orders.unshift(order);
-      if (this.state.orders.length > MAX_ORDERS) {
-        this.state.orders.length = MAX_ORDERS;
-      }
+      recordOrderInRingBuffer(this.state.orders, order, MAX_ORDERS);
       return {
         order,
         newEvents: this.state.agentEvents.filter((e) => !beforeIds.has(e.id)),
@@ -401,10 +402,7 @@ export class CoordinatorAgent {
         idempotencyKey: cleanIdempKey,
         createdAt: new Date().toISOString(),
       };
-      this.state.orders.unshift(blockedOrder);
-      if (this.state.orders.length > MAX_ORDERS) {
-        this.state.orders.length = MAX_ORDERS;
-      }
+      recordOrderInRingBuffer(this.state.orders, blockedOrder, MAX_ORDERS);
       this.recordEvent({
         orderId,
         fromAgent: 'SupervisorAgent',
@@ -584,10 +582,7 @@ export class CoordinatorAgent {
       createdAt: new Date().toISOString(),
     };
 
-    this.state.orders.unshift(order);
-    if (this.state.orders.length > MAX_ORDERS) {
-      this.state.orders.length = MAX_ORDERS;
-    }
+    recordOrderInRingBuffer(this.state.orders, order, MAX_ORDERS);
     this.recordEvent({
       orderId,
       fromAgent: 'CoordinatorAgent',
@@ -602,7 +597,7 @@ export class CoordinatorAgent {
 
     this.recordAudit({
       actorRole,
-      actorName: requesterName,
+      actorName: auditActorName,
       action:
         resolvedStatus === 'PENDING_APPROVAL'
           ? 'PLAN_PROPOSED'

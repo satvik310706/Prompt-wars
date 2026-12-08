@@ -83,6 +83,14 @@ describe('AEGIS-Swarm Mission Control UI and accessibility', () => {
           { status: 200 }
         );
       }
+      if (url.startsWith('/api/location/search')) {
+        return new Response(
+          JSON.stringify({
+            results: [{ name: 'Visakhapatnam', admin1: 'Andhra Pradesh', country: 'India', lat: 17.6868, lng: 83.2185 }],
+          }),
+          { status: 200 }
+        );
+      }
       if (url === '/api/chat') {
         return new Response(
           JSON.stringify({
@@ -264,5 +272,13 @@ describe('AEGIS-Swarm Mission Control UI and accessibility', () => {
     await screen.findByText(/Highland Medical Overpass/i);
     expect(screen.getByText(/Corridor CLOSED: Salt Creek Harbor Bridge/i)).toBeInTheDocument();
     await auditCurrentPage();
+
+    // City search dropdown opens cleanly and dismisses on Escape
+    const citySearchInput = screen.getByLabelText(/Search city or town/i);
+    fireEvent.change(citySearchInput, { target: { value: 'Visakhapatnam' } });
+    fireEvent.submit(citySearchInput.closest('form')!);
+    await screen.findByText(/Visakhapatnam/i);
+    fireEvent.keyDown(citySearchInput, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByText(/Andhra Pradesh/i)).not.toBeInTheDocument());
   });
 });

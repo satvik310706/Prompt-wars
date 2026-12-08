@@ -586,3 +586,18 @@ export function createInitialSnapshot(anchor?: AnchorRegion): SwarmStateSnapshot
     lastUpdatedAt: new Date().toISOString(),
   };
 }
+
+/**
+ * Deterministic 1-day baseline demand per resident for a single supply category.
+ */
+export function estimateCategoryDemand(category: SupplyCategory, headcount: number): number {
+  const people = Math.max(10, Math.min(50000, Math.round(headcount)));
+  const qtyByCategory: Record<SupplyCategory, number> = {
+    potable_water: Math.min(10000, people * 3),
+    emergency_rations: Math.min(10000, people * 2),
+    trauma_kits: Math.max(5, Math.min(10000, Math.ceil(people / 10))),
+    insulin_cold_chain: Math.max(10, Math.min(5000, Math.ceil(people / 5))),
+    solar_generators: Math.max(1, Math.min(20, Math.ceil(people / 250))),
+  };
+  return qtyByCategory[category];
+}

@@ -394,5 +394,33 @@ describe('Express API Integration & Security Suite', () => {
     const citySearch = await request(app).get('/api/location/search?q=Kakinada');
     expect(citySearch.status).toBe(200);
     expect(Array.isArray(citySearch.body.results)).toBe(true);
+
+    // Audit actorName preserves RBAC actor rather than requesterName body spoofing
+    const spoofedReq = await request(app)
+      .post('/api/orders')
+      .set('x-operator-role', 'EMERGENCY_COORDINATOR')
+      .set('x-operator-name', 'VerifiedDutyOfficer')
+      .send({
+        rawPrompt: 'Harbor clinic needs 25L potable water.',
+        requesterName: 'SpoofedCaller',
+      });
+    expect(spoofedReq.status).toBe(201);
+    const spoofLogs = await request(app).get('/api/audit-logs');
+    expect(spoofLogs.body.logs[0].actorName).toBe('VerifiedDutyOfficer');
+
+    // express-rate-limit headers & vercelEntry handler work cleanly
+    const rateLimited = createApp({ llm: new LLMOrchestrator(), enableRateLimit: true });
+    const rlRes = await request(rateLimited.app).get('/api/health');
+    expect(rlRes.status).toBe(200);
+    expect(rlRes.headers['ratelimit']).toBeDefined();
+
+    const { default: vercelHandler } = await import('../../src/server/vercelEntry');
+    const vercelServer = http.createServer((req, res) => {
+      void vercelHandler(req, res);
+    });
+    const vercelHealth = await request(vercelServer).get('/api/health');
+    expect(vercelHealth.status).toBe(200);
+    expect(vercelHealth.body.service).toBe('aegis-swarm');
+    vercelServer.close();
   });
 });

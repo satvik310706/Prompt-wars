@@ -13,7 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ExecutionMode, ReliefOrder, RequestedItem, SupplyCategory, Zone } from '../../shared/types';
-import { SUPPLY_CATALOG } from '../../shared/networkData';
+import { estimateCategoryDemand, SUPPLY_CATALOG } from '../../shared/networkData';
 
 interface AssistantPanelProps {
   zones: Zone[];
@@ -128,14 +128,7 @@ export function AssistantPanel({
 
   const applyPopulationEstimate = () => {
     const people = Math.max(10, Math.min(50000, Number(headcount) || 120));
-    const qtyByCategory: Record<SupplyCategory, number> = {
-      potable_water: Math.min(10000, people * 3),
-      emergency_rations: Math.min(10000, people * 2),
-      trauma_kits: Math.max(5, Math.min(10000, Math.ceil(people / 10))),
-      insulin_cold_chain: Math.max(10, Math.min(5000, Math.ceil(people / 5))),
-      solar_generators: Math.max(1, Math.min(20, Math.ceil(people / 250))),
-    };
-    const qty = qtyByCategory[itemCategory];
+    const qty = estimateCategoryDemand(itemCategory, people);
     setItemQuantity(String(qty));
     setDemandFormulaNote(`Calculated ${qty} ${SUPPLY_CATALOG[itemCategory].unit} deterministically for ${people} residents (1-day baseline).`);
   };

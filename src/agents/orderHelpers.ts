@@ -1,11 +1,23 @@
 import {
   ExecutionMode,
+  ReliefOrder,
   RoutePlan,
   StockAllocation,
   SwarmStateSnapshot,
   Vehicle,
 } from '../shared/types';
 import { RoutingAgent } from './routingAgent';
+
+export function recordOrderInRingBuffer(
+  orders: ReliefOrder[],
+  order: ReliefOrder,
+  maxOrders: number
+): void {
+  orders.unshift(order);
+  if (orders.length > maxOrders) {
+    orders.length = maxOrders;
+  }
+}
 
 export function buildPlanningAssumptions(weatherSource: 'open-meteo' | 'simulation'): string[] {
   return [
