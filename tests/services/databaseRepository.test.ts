@@ -189,8 +189,47 @@ describe('Real SQLite Database Persistence & Server Restart Recovery', () => {
       const clearedSnapshot = { ...created.body.snapshot, orders: [] };
       await repo.saveSnapshot(clearedSnapshot);
       expect(repo.getStatus().ordersCount).toBe(0);
+
+      // Identical snapshot is skipped via SHA-1 digest deduplication
+      await repo.saveSnapshot(clearedSnapshot);
+      expect(repo.getStatus().ordersCount).toBe(0);
     } finally {
       await repo.close();
     }
+  });
+
+  it('batches PostgreSQL UNNEST upserts and skips duplicate snapshot writes', async () => {
+    const queries: Array<{ sql: string; params?: unknown[] }> = [];
+    const mockClient = {
+      query: async (sql: string, params?: unknown[]) => {
+        queries.push({ sql, params });
+        if (sql.includes('COUNT(*)::int')) return { rows: [{ c: 1 }] };
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    const repo = new HybridStateRepository({ driver: 'memory' });
+    (repo as unknown as { pgPool: unknown }).pgPool = {
+      connect: async () => mockClient,
+      query: async (sql: string) => {
+        if (sql.includes('COUNT(*)::int')) return { rows: [{ c: 1 }] };
+        return { rows: [] };
+      },
+      end: async () => {},
+    };
+    const { app, ready } = createApp({ llm: new LLMOrchestrator(), enableRateLimit: false });
+    await ready;
+    const orderRes = await request(app).post('/api/orders').send({
+      rawPrompt: 'Harbor clinic needs 30L potable water immediately.',
+    });
+    expect(orderRes.status).toBe(201);
+
+    await repo.saveSnapshot(orderRes.body.snapshot);
+    const firstBatchCount = queries.length;
+    expect(queries.some((q) => q.sql.includes('UNNEST($1::text[]'))).toBe(true);
+
+    // Duplicate saveSnapshot with identical state triggers 0 extra queries
+    await repo.saveSnapshot(orderRes.body.snapshot);
+    expect(queries.length).toBe(firstBatchCount);
   });
 });

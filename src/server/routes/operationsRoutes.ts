@@ -126,7 +126,7 @@ export function registerOperationsRoutes({
         providerUsed: result.providerUsed,
         rotationTrace: result.rotationTrace,
         extraction: result.extraction,
-        providers: llm.getHealthSnapshot(),
+        providers: llm.getHealthSnapshot().map(({ lastError: _lastError, ...safe }) => safe),
       });
     } catch (err) {
       next(err);

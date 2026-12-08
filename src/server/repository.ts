@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Pool } from 'pg';
 import { AuditLogEntry, DatabaseStatusInfo, ReliefOrder, SwarmStateSnapshot } from '../shared/types';
+import { sanitizeSecretPatterns } from '../services/ai/ragEngine';
 import { logger } from '../services/loggingService';
 
 interface SqliteStatementLike {
@@ -484,6 +485,7 @@ export class HybridStateRepository implements StateRepository {
           logger.warn('StateRepository', this.lastError);
         } else {
           this.lastError = undefined;
+          this.lastSavedDigest = digest;
         }
       } catch (err) {
         this.lastError = err instanceof Error ? err.message : 'Firebase RTDB write failed';
@@ -555,6 +557,7 @@ export class HybridStateRepository implements StateRepository {
           insertAudit.run(...toAuditLogRowParams(entry));
         }
         this.sqliteDb.exec('COMMIT;');
+        this.lastSavedDigest = digest;
         await this.refreshRowCounts();
       } catch (err) {
         this.sqliteDb.exec('ROLLBACK;');
@@ -577,7 +580,7 @@ export class HybridStateRepository implements StateRepository {
       auditLogsCount: this.auditLogsCount,
       depotsCount: this.depotsCount,
       firestoreClientConfigured: firestoreConfigured,
-      lastError: this.lastError,
+      lastError: this.lastError ? sanitizeSecretPatterns(this.lastError) : undefined,
       lastSavedAt: this.lastSavedAt,
     };
   }
