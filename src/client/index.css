@@ -650,17 +650,6 @@ summary:focus-visible,
   }
 }
 
-.convoy-route-flow {
-  animation: flowRoute 1.6s linear infinite;
-}
-
-.map-vehicle { pointer-events: none; }
-.vehicle-motion-halo { opacity: 0.18; animation: radarPulse 1.8s ease-in-out infinite; }
-
-.hazard-radar-pulse {
-  animation: radarPulse 2.4s ease-in-out infinite;
-}
-
 .order-switcher {
   display: flex;
   flex-wrap: wrap;
@@ -1892,8 +1881,6 @@ summary:focus-visible,
 }
 .tactical-route-preview-label i { width: 7px; height: 7px; border-radius: 50%; background: #318f80; box-shadow: 0 0 0 4px rgba(49, 143, 128, 0.14); }
 .tactical-vector-map { display: block; width: 100%; height: auto; min-height: 360px; margin-top: 0; }
-.tactical-map-eyebrow { fill: #284a40; font-size: 13px; font-weight: 900; letter-spacing: 2.1px; }
-.tactical-map-coordinate { fill: #5b7166; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
 .tactical-route-line { fill: none; stroke: #428365; stroke-width: 4; stroke-linecap: round; marker-end: url(#tactical-arrow); opacity: 0.84; }
 .tactical-route-hit-area { fill: none; stroke: transparent; stroke-width: 18; }
 .tactical-route-group.status-caution .tactical-route-line { stroke: #b87a18; stroke-dasharray: 11 8; }

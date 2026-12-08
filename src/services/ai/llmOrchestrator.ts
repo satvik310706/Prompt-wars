@@ -382,6 +382,28 @@ export class LLMOrchestrator {
     }
   }
 
+  private async invokeAndParseJson<T>(
+    state: InternalProviderState,
+    systemPrompt: string,
+    userPrompt: string,
+    schema: z.ZodType<T>,
+    timeoutMs: number
+  ): Promise<{ parsed: T; model: string }> {
+    const { rawText, model } = await this.invokeProvider(state, systemPrompt, userPrompt, timeoutMs);
+    try {
+      return { parsed: schema.parse(extractJsonObject(rawText)), model };
+    } catch {
+      this.dailyCloudCalls += 1;
+      const repaired = await this.invokeProvider(
+        state,
+        `${systemPrompt}\nCRITICAL: Output strictly one valid raw JSON object matching the exact schema with no prose or markdown fences.`,
+        userPrompt,
+        timeoutMs
+      );
+      return { parsed: schema.parse(extractJsonObject(repaired.rawText)), model: repaired.model };
+    }
+  }
+
   private async runWithRotation<T>(
     systemPrompt: string,
     userPrompt: string,
@@ -429,25 +451,13 @@ export class LLMOrchestrator {
         const startedAt = Date.now();
         this.dailyCloudCalls += 1;
         try {
-          const { rawText, model } = await this.invokeProvider(
+          const { parsed, model } = await this.invokeAndParseJson(
             state,
             systemPrompt,
             userPrompt,
+            schema,
             timeoutMs
           );
-          let parsed: T;
-          try {
-            parsed = schema.parse(extractJsonObject(rawText));
-          } catch {
-            // One constrained JSON repair retry before failing over
-            const repaired = await this.invokeProvider(
-              state,
-              `${systemPrompt}\nCRITICAL: Output strictly one valid raw JSON object matching the exact schema with no prose or markdown fences.`,
-              userPrompt,
-              timeoutMs
-            );
-            parsed = schema.parse(extractJsonObject(repaired.rawText));
-          }
           state.successCount += 1;
           state.lastLatencyMs = Math.max(1, Date.now() - startedAt);
           state.lastModel = model;
