@@ -1,0 +1,57 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Build & bundle outputs
+dist/
+dist-ssr/
+build/
+out/
+.next/
+*.tsbuildinfo
+api/index.js
+
+# Test & coverage artifacts
+coverage/
+playwright-report/
+test-results/
+.vitest/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local database files
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+
+# Logs & caches
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.eslintcache
+.cache/
+tmp/
+temp/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo

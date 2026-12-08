@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="aegisBg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#285742" />
+      <stop offset="100%" stop-color="#176B76" />
+    </linearGradient>
+    <linearGradient id="aegisPulse" x1="18" y1="16" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B5E8C3" />
+      <stop offset="100%" stop-color="#9EDCE0" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#aegisBg)" />
+  <path d="M32 13L48 20V33C48 42.2 41.1 48.9 32 52C22.9 48.9 16 42.2 16 33V20L32 13Z" stroke="#E5EEE7" stroke-width="2.4" stroke-linejoin="round" fill="rgba(255,255,255,0.06)" />
+  <path d="M23 36L32 23L41 36M25.5 34.5H38.5" stroke="url(#aegisPulse)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="32" cy="23" r="3" fill="#B5E8C3" />
+  <circle cx="23" cy="36" r="2.6" fill="#9EDCE0" />
+  <circle cx="41" cy="36" r="2.6" fill="#9EDCE0" />
+</svg>
