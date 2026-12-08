@@ -364,5 +364,18 @@ describe('AEGIS-Swarm Multi-Agent Core', () => {
         }
       }
     });
+
+    it('splits heavy single-depot cargo across multiple vehicles when payload exceeds single vehicle capacity', async () => {
+      const coordinator = new CoordinatorAgent(createDeterministicOrchestrator());
+      // Kakinada depot has 2000L potable water above its 400L reserve floor (1600kg > largest truck 1200kg)
+      const res = await coordinator.submitOrder({
+        rawPrompt: 'Urgent massive 1500 liters potable water delivery to East Flood Camp',
+        targetZoneId: 'zone-eastcamp',
+        items: [{ category: 'potable_water', quantity: 1500 }],
+      });
+      const kkdAlloc = res.order.allocations.find((a) => a.depotId === 'depot-kkd');
+      expect(kkdAlloc).toBeDefined();
+      expect(res.order.routes.length).toBeGreaterThanOrEqual(2);
+    });
   });
 });

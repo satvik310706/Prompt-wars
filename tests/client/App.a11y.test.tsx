@@ -8,6 +8,10 @@ vi.mock('../../src/client/services/firebaseClient', () => ({
   syncOrderToFirestore: vi.fn(async () => false),
 }));
 
+vi.mock('../../src/client/components/NetworkLeafletMap', () => ({
+  NetworkLeafletMap: () => <div role="region" aria-label="Interactive Esri geographic map" />,
+}));
+
 import { App } from '../../src/client/App';
 import { createInitialSnapshot } from '../../src/shared/networkData';
 

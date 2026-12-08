@@ -21,7 +21,13 @@ import { syncLiveWeatherForZones } from '../services/weatherService';
 import { logger } from '../services/loggingService';
 import { CommunicationAgent } from './communicationAgent';
 import { InventoryAgent } from './inventoryAgent';
+import {
+  applyRoutePlanToVehicle,
+  assignVehiclesForDepotAllocations,
+  buildPlanningAssumptions,
+} from './orderHelpers';
 import { RoutingAgent } from './routingAgent';
+import { advanceVehiclesInTransit } from './simulationHelpers';
 import { SupervisorAgent } from './supervisorAgent';
 import { TriageAgent, TriageInput } from './triageAgent';
 import { WeatherHazardAgent } from './weatherHazardAgent';
@@ -435,87 +441,25 @@ export class CoordinatorAgent {
     });
 
     // 4. Routing & Fleet Agent assigns vehicles per depot & calculates safe paths
-    const allocationsByDepot = new Map<string, StockAllocation[]>();
-    for (const alloc of invResult.allocations) {
-      const list = allocationsByDepot.get(alloc.depotId) ?? [];
-      list.push(alloc);
-      allocationsByDepot.set(alloc.depotId, list);
-    }
-
-    const reservedVehicleIds = new Set<string>();
-    const routes: RoutePlan[] = [];
-    const committedAllocations: StockAllocation[] = [];
-    const rolledBackAllocations: StockAllocation[] = [];
-
-    for (const [, depotAllocs] of allocationsByDepot.entries()) {
-      const firstAlloc = depotAllocs[0];
-      if (!firstAlloc) continue;
-
-      const tryAssignBatch = (batch: StockAllocation[]): RoutePlan | null => {
-        const batchZoneId = batch[0]?.zoneId;
-        if (!batchZoneId) return null;
-        const batchPayload = batch.reduce((sum, a) => sum + a.weightKg, 0);
-        const batchColdChain = batch.some((a) => a.category === 'insulin_cold_chain');
-        return this.routingAgent.assignVehicleForDepot(
-          batchZoneId,
-          targetZone.id,
-          batchPayload,
-          batchColdChain,
-          this.state.vehicles,
-          this.state.zones,
-          this.state.edges,
-          reservedVehicleIds
-        );
-      };
-
-      const singlePlan = tryAssignBatch(depotAllocs);
-      const assignedBatches: Array<{ batch: StockAllocation[]; plan: RoutePlan }> = [];
-
-      if (singlePlan) {
-        assignedBatches.push({ batch: depotAllocs, plan: singlePlan });
-      } else if (depotAllocs.length > 1) {
-        // Multi-vehicle cargo split when combined depot payload exceeds a single vehicle's capacity
-        for (const alloc of depotAllocs) {
-          const splitPlan = tryAssignBatch([alloc]);
-          if (splitPlan) {
-            reservedVehicleIds.add(splitPlan.vehicleId);
-            assignedBatches.push({ batch: [alloc], plan: splitPlan });
-          } else {
-            rolledBackAllocations.push(alloc);
-          }
-        }
-      } else {
-        rolledBackAllocations.push(...depotAllocs);
-      }
-
-      for (const { batch, plan } of assignedBatches) {
-        reservedVehicleIds.add(plan.vehicleId);
-        routes.push(plan);
-        committedAllocations.push(...batch);
-
-        if (executionMode === 'auto') {
-          const vehicle = this.state.vehicles.find((v) => v.id === plan.vehicleId);
-          if (vehicle) {
-            vehicle.status = 'EN_ROUTE';
-            vehicle.activeRouteZoneIds = plan.zonePath;
-            vehicle.activeRouteEdgeIds = plan.edgeIds;
-            vehicle.remainingMinutes = plan.estimatedMinutes;
-            vehicle.totalRouteMinutes = plan.estimatedMinutes;
-            vehicle.assignedOrderId = orderId;
-            vehicle.googleMapsNavUrl = plan.googleMapsNavUrl;
-          }
-        }
-
-        this.recordEvent({
-          orderId,
-          fromAgent: 'RoutingAgent',
-          toAgent: 'SupervisorAgent',
-          eventType: 'ROUTE_COMPUTED',
-          summary: `${executionMode === 'supervised' ? 'Proposed' : 'Assigned'} ${plan.vehicleCallsign} (${plan.totalDistanceKm} km, ETA ${plan.estimatedMinutes} min, safety ${plan.safetyScore}/100)`,
-          reasoning: `Safe path: ${plan.zonePath.join(' -> ')} avoiding closed corridors.`,
-        });
-      }
-    }
+    const { routes, committedAllocations, rolledBackAllocations } =
+      assignVehiclesForDepotAllocations({
+        allocations: invResult.allocations,
+        targetZoneId: targetZone.id,
+        orderId,
+        executionMode,
+        state: this.state,
+        routingAgent: this.routingAgent,
+        onRouteComputed: (plan) => {
+          this.recordEvent({
+            orderId,
+            fromAgent: 'RoutingAgent',
+            toAgent: 'SupervisorAgent',
+            eventType: 'ROUTE_COMPUTED',
+            summary: `${executionMode === 'supervised' ? 'Proposed' : 'Assigned'} ${plan.vehicleCallsign} (${plan.totalDistanceKm} km, ETA ${plan.estimatedMinutes} min, safety ${plan.safetyScore}/100)`,
+            reasoning: `Safe path: ${plan.zonePath.join(' -> ')} avoiding closed corridors.`,
+          });
+        },
+      });
 
     if (routes.length > 0) {
       const zonesById = new Map(this.state.zones.map((z) => [z.id, z]));
@@ -682,13 +626,7 @@ export class CoordinatorAgent {
   }
 
   private buildPlanningAssumptions(weatherSource: 'open-meteo' | 'simulation'): string[] {
-    return [
-      'Stock allocations respect depot cold-chain capability and protect 25% emergency clinic reserve floors.',
-      'Closed/flooded corridors are strictly excluded from vehicle Dijkstra routing.',
-      weatherSource === 'open-meteo'
-        ? 'Weather feeds are synced live from Open-Meteo; road/flood depth triggers remain simulated decision-support models.'
-        : 'All disaster flood depths, depot stocks, and road closures in scenario mode are synthetic demonstration models.',
-    ];
+    return buildPlanningAssumptions(weatherSource);
   }
 
   /**
@@ -727,13 +665,7 @@ export class CoordinatorAgent {
       if (!vehicle) {
         throw new ConflictError(`Vehicle ${plan.vehicleId} is no longer registered.`);
       }
-      vehicle.status = 'EN_ROUTE';
-      vehicle.activeRouteZoneIds = plan.zonePath;
-      vehicle.activeRouteEdgeIds = plan.edgeIds;
-      vehicle.remainingMinutes = plan.estimatedMinutes;
-      vehicle.totalRouteMinutes = plan.estimatedMinutes;
-      vehicle.assignedOrderId = order.id;
-      vehicle.googleMapsNavUrl = plan.googleMapsNavUrl;
+      applyRoutePlanToVehicle(vehicle, plan, order.id);
     }
 
     const now = new Date().toISOString();
@@ -947,65 +879,16 @@ export class CoordinatorAgent {
 
   advanceTick(minutesStep = 10): SwarmStateSnapshot {
     this.state.tickCount += 1;
-    const zonesById = new Map(this.state.zones.map((z) => [z.id, z]));
-
-    for (const vehicle of this.state.vehicles) {
-      if (vehicle.status !== 'EN_ROUTE' && vehicle.status !== 'REROUTED') continue;
-      vehicle.remainingMinutes = Math.max(0, vehicle.remainingMinutes - minutesStep);
-
-      const path = vehicle.activeRouteZoneIds;
-      if (path.length >= 2 && vehicle.totalRouteMinutes > 0) {
-        const progress = 1 - vehicle.remainingMinutes / vehicle.totalRouteMinutes;
-        const clamped = Math.min(1, Math.max(0, progress));
-        const segmentCount = path.length - 1;
-        const scaled = clamped * segmentCount;
-        const segIdx = Math.min(segmentCount - 1, Math.floor(scaled));
-        const localT = scaled - segIdx;
-
-        const fromZone = zonesById.get(path[segIdx]!);
-        const toZone = zonesById.get(path[segIdx + 1]!);
-        if (fromZone && toZone) {
-          vehicle.position = {
-            lat: fromZone.position.lat + (toZone.position.lat - fromZone.position.lat) * localT,
-            lng: fromZone.position.lng + (toZone.position.lng - fromZone.position.lng) * localT,
-            x: Math.round(fromZone.position.x + (toZone.position.x - fromZone.position.x) * localT),
-            y: Math.round(fromZone.position.y + (toZone.position.y - fromZone.position.y) * localT),
-          };
-          vehicle.currentZoneId = localT >= 0.5 ? toZone.id : fromZone.id;
-        }
-      }
-
-      if (vehicle.remainingMinutes === 0) {
-        const destinationId = path[path.length - 1];
-        const destZone = destinationId ? zonesById.get(destinationId) : undefined;
-        if (destZone) {
-          vehicle.currentZoneId = destZone.id;
-          vehicle.position = { ...destZone.position };
-        }
-        const order = this.state.orders.find((o) => o.id === vehicle.assignedOrderId);
-        vehicle.status = 'IDLE';
-        vehicle.activeRouteZoneIds = [];
-        vehicle.activeRouteEdgeIds = [];
-        vehicle.totalRouteMinutes = 0;
-
-        if (order) {
-          const otherActive = this.state.vehicles.some(
-            (v) => v.assignedOrderId === order.id && v.id !== vehicle.id && v.status !== 'IDLE'
-          );
-          if (!otherActive && (order.status === 'DISPATCHED' || order.status === 'PARTIAL_DISPATCH')) {
-            order.status = 'DELIVERED';
-          }
-          this.recordEvent({
-            orderId: order.id,
-            fromAgent: 'RoutingAgent',
-            toAgent: 'CoordinatorAgent',
-            eventType: 'DISPATCH_COMMITTED',
-            summary: `${vehicle.callsign} completed delivery at ${destZone?.name ?? destinationId}`,
-            reasoning: 'Cargo handed over to local relief camp team; unit returning to standby.',
-          });
-        }
-        vehicle.assignedOrderId = undefined;
-      }
+    const deliveries = advanceVehiclesInTransit(this.state, minutesStep);
+    for (const d of deliveries) {
+      this.recordEvent({
+        orderId: d.orderId,
+        fromAgent: 'RoutingAgent',
+        toAgent: 'CoordinatorAgent',
+        eventType: 'DISPATCH_COMMITTED',
+        summary: `${d.vehicleCallsign} completed delivery at ${d.destinationName}`,
+        reasoning: 'Cargo handed over to local relief camp team; unit returning to standby.',
+      });
     }
 
     this.state.lastUpdatedAt = new Date().toISOString();

@@ -309,5 +309,50 @@ describe('Express API Integration & Security Suite', () => {
     } finally {
       delete process.env.OPERATOR_API_TOKEN;
     }
+
+    // VIEWER /api/chat returns 200 without mutating auditLogs
+    const auditBeforeChat = (await request(app).get('/api/state')).body.auditLogs.length;
+    const viewerChat = await request(app)
+      .post('/api/chat')
+      .set('x-operator-role', 'VIEWER')
+      .send({ question: 'Which corridors are closed?' });
+    expect(viewerChat.status).toBe(200);
+    const auditAfterChat = (await request(app).get('/api/state')).body.auditLogs.length;
+    expect(auditAfterChat).toBe(auditBeforeChat);
+
+    // SSE per-IP cap (MAX_SSE_PER_IP = 5) rejects the 6th concurrent connection with 429
+    const http = await import('node:http');
+    const server = app.listen(0);
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    const openSockets: import('node:http').ClientRequest[] = [];
+    try {
+      for (let i = 0; i < 5; i++) {
+        await new Promise<void>((resolve, reject) => {
+          const req = http.get(`http://127.0.0.1:${port}/api/events`, (res) => {
+            if (res.statusCode !== 200) {
+              reject(new Error(`Expected 200 on SSE stream #${i + 1}, got ${res.statusCode}`));
+              return;
+            }
+            resolve();
+          });
+          req.on('error', reject);
+          openSockets.push(req);
+        });
+      }
+      const sixthStatus = await new Promise<number>((resolve, reject) => {
+        const req = http.get(`http://127.0.0.1:${port}/api/events`, (res) => {
+          resolve(res.statusCode ?? 0);
+          res.resume();
+        });
+        req.on('error', reject);
+      });
+      expect(sixthStatus).toBe(429);
+    } finally {
+      for (const req of openSockets) {
+        req.destroy();
+      }
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

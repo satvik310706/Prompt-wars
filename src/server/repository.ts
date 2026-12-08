@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Pool } from 'pg';
-import { DatabaseStatusInfo, SwarmStateSnapshot } from '../shared/types';
+import { AuditLogEntry, DatabaseStatusInfo, ReliefOrder, SwarmStateSnapshot } from '../shared/types';
 import { logger } from '../services/loggingService';
 
 interface SqliteStatementLike {
@@ -30,6 +30,34 @@ export interface StateRepository {
   saveSnapshot(snapshot: SwarmStateSnapshot): Promise<void>;
   getStatus(): DatabaseStatusInfo;
   close(): Promise<void>;
+}
+
+function toOrderRowParams(order: ReliefOrder): unknown[] {
+  return [
+    order.id,
+    order.targetZoneId,
+    order.targetZoneName,
+    order.urgency,
+    order.priorityScore,
+    order.status,
+    order.aiProviderUsed,
+    JSON.stringify(order),
+    order.createdAt,
+  ];
+}
+
+function toAuditLogRowParams(entry: AuditLogEntry): unknown[] {
+  return [
+    entry.id,
+    entry.actorRole,
+    entry.actorName,
+    entry.action,
+    entry.entityType,
+    entry.entityId,
+    entry.summary,
+    entry.idempotencyKey ?? null,
+    entry.timestamp,
+  ];
 }
 
 function normalizeHydratedSnapshot(raw: SwarmStateSnapshot): SwarmStateSnapshot {
@@ -368,12 +396,14 @@ export class HybridStateRepository implements StateRepository {
         if (snapshot.orders.length === 0) {
           await client.query('DELETE FROM relief_orders');
         } else {
+          const orderIds = snapshot.orders.map((order) => order.id);
+          await client.query('DELETE FROM relief_orders WHERE id <> ALL($1::text[])', [orderIds]);
           for (const order of snapshot.orders) {
             await client.query(
               `INSERT INTO relief_orders (id, target_zone_id, target_zone_name, urgency, priority_score, status, ai_provider, payload_json, created_at)
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, payload_json = EXCLUDED.payload_json`,
-              [order.id, order.targetZoneId, order.targetZoneName, order.urgency, order.priorityScore, order.status, order.aiProviderUsed, JSON.stringify(order), order.createdAt]
+              toOrderRowParams(order)
             );
           }
         }
@@ -381,7 +411,7 @@ export class HybridStateRepository implements StateRepository {
           await client.query(
             `INSERT INTO audit_logs (id, actor_role, actor_name, action, entity_type, entity_id, summary, idempotency_key, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,
-            [entry.id, entry.actorRole, entry.actorName, entry.action, entry.entityType, entry.entityId, entry.summary, entry.idempotencyKey ?? null, entry.timestamp]
+            toAuditLogRowParams(entry)
           );
         }
         await client.query('COMMIT');
@@ -473,13 +503,18 @@ export class HybridStateRepository implements StateRepository {
         if (snapshot.orders.length === 0) {
           this.sqliteDb.exec('DELETE FROM relief_orders;');
         } else {
+          const orderIds = snapshot.orders.map((order) => order.id);
+          const placeholders = orderIds.map(() => '?').join(', ');
+          this.sqliteDb
+            .prepare(`DELETE FROM relief_orders WHERE id NOT IN (${placeholders})`)
+            .run(...orderIds);
           const upsertOrder = this.sqliteDb.prepare(
             `INSERT INTO relief_orders (id, target_zone_id, target_zone_name, urgency, priority_score, status, ai_provider, payload_json, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET status = excluded.status, payload_json = excluded.payload_json`
           );
           for (const order of snapshot.orders) {
-            upsertOrder.run(order.id, order.targetZoneId, order.targetZoneName, order.urgency, order.priorityScore, order.status, order.aiProviderUsed, JSON.stringify(order), order.createdAt);
+            upsertOrder.run(...toOrderRowParams(order));
           }
         }
         const insertAudit = this.sqliteDb.prepare(
@@ -487,7 +522,7 @@ export class HybridStateRepository implements StateRepository {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         for (const entry of snapshot.auditLogs ?? []) {
-          insertAudit.run(entry.id, entry.actorRole, entry.actorName, entry.action, entry.entityType, entry.entityId, entry.summary, entry.idempotencyKey ?? null, entry.timestamp);
+          insertAudit.run(...toAuditLogRowParams(entry));
         }
         this.sqliteDb.exec('COMMIT;');
         await this.refreshRowCounts();
