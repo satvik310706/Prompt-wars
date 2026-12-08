@@ -1920,13 +1920,8 @@ summary:focus-visible,
 .tactical-zone.is-selected .tactical-zone-core { fill: #176c6d; }
 .tactical-zone:focus-visible .tactical-zone-ring { stroke: #101d1a; stroke-width: 4; }
 .tactical-zone:focus-visible .tactical-zone-core { stroke: #fff; stroke-width: 5; }
-.tactical-zone-label rect { fill: rgba(255, 255, 251, 0.97); stroke: rgba(32, 72, 57, 0.28); stroke-width: 1.2; filter: url(#tactical-shadow); }
-.tactical-zone-label text { fill: #1d3029; font-size: 11.5px; font-weight: 800; }
-.tactical-zone.is-selected .tactical-zone-label rect { fill: #e1f3e8; stroke: #317b63; stroke-width: 2; }
 .tactical-scale path { fill: none; stroke: #48685a; stroke-width: 2; }
 .tactical-scale text { fill: #526d63; font-size: 9px; font-weight: 800; letter-spacing: 1.2px; }
-.tactical-map-stage.is-high-contrast .tactical-zone-label rect { fill: #fff; stroke: #081a14; stroke-width: 2; }
-.tactical-map-stage.is-high-contrast .tactical-zone-label text { fill: #081a14; }
 @media (max-width: 920px) {
   .network-map-preview-footer { grid-template-columns: minmax(0, 1fr); }
   .network-map-preview-help { justify-items: start; max-width: none; text-align: left; }

@@ -341,7 +341,13 @@ export function App() {
               <span>AI failover</span>
               <strong>{readyProviders}/4 ready</strong>
             </span>
-            <button type="button" className="btn btn-icon-label theme-toggle" aria-pressed={highContrast} onClick={() => setHighContrast((previous) => !previous)}>
+            <button
+              type="button"
+              className="btn btn-icon-label theme-toggle"
+              aria-pressed={highContrast}
+              aria-label={highContrast ? 'Switch to light theme' : 'Switch to dark theme'}
+              onClick={() => setHighContrast((previous) => !previous)}
+            >
               <Contrast size={15} aria-hidden="true" />
               {highContrast ? 'Light theme' : 'Dark theme'}
             </button>

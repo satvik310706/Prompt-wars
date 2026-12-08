@@ -96,6 +96,7 @@ function drawNetworkOverlays(
   selectedZoneId: string,
   onSelectZone: (zoneId: string) => void
 ): () => void {
+  const focusedZoneId = document.activeElement?.closest('.aegis-zone-icon')?.getAttribute('data-zone-id') ?? null;
   overlay.clearLayers();
   const zonesById = new Map(zones.map((zone) => [zone.id, zone]));
   const activeRouteEdgeIds = new Set(vehicles.flatMap((vehicle) => vehicle.activeRouteEdgeIds));
@@ -156,6 +157,7 @@ function drawNetworkOverlays(
     }).addTo(overlay);
 
     const element = marker.getElement();
+    element?.setAttribute('data-zone-id', zone.id);
     element?.setAttribute('role', 'button');
     element?.setAttribute('aria-label', `Select ${zone.name}, ${zone.weather.severity.toLowerCase()}, flood depth ${zone.weather.floodDepthCm} centimeters`);
     element?.setAttribute('aria-pressed', String(selected));
@@ -166,6 +168,9 @@ function drawNetworkOverlays(
       }
     });
     marker.on('click', () => onSelectZone(zone.id));
+    if (focusedZoneId && focusedZoneId === zone.id) {
+      element?.focus({ preventScroll: true });
+    }
   }
 
   const standbyByZone = new Map<string, Vehicle[]>();

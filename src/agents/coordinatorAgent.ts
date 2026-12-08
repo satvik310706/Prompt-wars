@@ -413,7 +413,7 @@ export class CoordinatorAgent {
       });
       this.recordAudit({
         actorRole,
-        actorName: requesterName,
+        actorName: auditActorName,
         action: 'ORDER_BLOCKED',
         entityType: 'ORDER',
         entityId: orderId,
