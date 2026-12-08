@@ -428,7 +428,11 @@ export function AssistantPanel({
                   <li className="route-card" key={`${route.vehicleId}-${route.fromZoneId}`}>
                     <div className="route-summary">
                       <span className="route-vehicle"><ShieldCheck size={14} aria-hidden="true" /> {route.vehicleCallsign}</span>
-                      <span>{route.totalDistanceKm} km · {route.estimatedMinutes} min · Safety {route.safetyScore}/100</span>
+                      <span>
+                        {route.totalDistanceKm} km
+                        {typeof route.osrmDistanceKm === 'number' ? ` (${route.osrmDistanceKm} km road)` : ''} ·{' '}
+                        {route.estimatedMinutes} min · Safety {route.safetyScore}/100
+                      </span>
                     </div>
                     <p>{route.zonePath.map(routeZoneName).join(' → ')}</p>
                     <a href={route.googleMapsNavUrl} target="_blank" rel="noreferrer" className="map-nav-link">

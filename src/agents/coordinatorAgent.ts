@@ -124,15 +124,17 @@ export class CoordinatorAgent {
     regionName: string,
     mode: AnchorRegion['mode']
   ): Promise<{ source: 'open-meteo' | 'simulation'; liveCount: number; snapshot: SwarmStateSnapshot }> {
-    this.state = createInitialSnapshot({ lat, lng, name: regionName, mode });
-    this.recordEvent({
-      fromAgent: 'CoordinatorAgent',
-      toAgent: 'WeatherHazardAgent',
-      eventType: 'WEATHER_ALERT',
-      summary: `Anchored relief network to live coordinates for ${regionName} (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
-      reasoning: 'Rebuilt 7 regional depots/shelters and road corridor distances around real coordinates; syncing live Open-Meteo weather.',
+    return this.runExclusive(async () => {
+      this.state = createInitialSnapshot({ lat, lng, name: regionName, mode });
+      this.recordEvent({
+        fromAgent: 'CoordinatorAgent',
+        toAgent: 'WeatherHazardAgent',
+        eventType: 'WEATHER_ALERT',
+        summary: `Anchored relief network to live coordinates for ${regionName} (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+        reasoning: 'Rebuilt 7 regional depots/shelters and road corridor distances around real coordinates; syncing live Open-Meteo weather.',
+      });
+      return this.syncLiveWeatherInternal();
     });
-    return this.syncLiveWeather();
   }
 
   private recordEvent(
@@ -901,27 +903,29 @@ export class CoordinatorAgent {
   }
 
   async syncLiveWeather(): Promise<{ source: 'open-meteo' | 'simulation'; liveCount: number; snapshot: SwarmStateSnapshot }> {
-    return this.runExclusive(async () => {
-      const result = await syncLiveWeatherForZones(this.state.zones);
-      this.state.zones = result.updatedZones;
-      this.refreshEdgeWeatherAndRoutes();
-      this.recordEvent({
-        fromAgent: 'WeatherHazardAgent',
-        toAgent: 'CoordinatorAgent',
-        eventType: 'WEATHER_ALERT',
-        summary:
-          result.source === 'open-meteo'
-            ? `Live Open-Meteo weather telemetry synced (${result.liveCount} zones)`
-            : 'Retained deterministic storm simulation weather telemetry',
-        reasoning: 'Re-evaluated road edge flood & wind thresholds across all 11 corridors.',
-      });
-      this.state.lastUpdatedAt = new Date().toISOString();
-      return {
-        source: result.source,
-        liveCount: result.liveCount,
-        snapshot: this.getSnapshot(),
-      };
+    return this.runExclusive(() => this.syncLiveWeatherInternal());
+  }
+
+  private async syncLiveWeatherInternal(): Promise<{ source: 'open-meteo' | 'simulation'; liveCount: number; snapshot: SwarmStateSnapshot }> {
+    const result = await syncLiveWeatherForZones(this.state.zones);
+    this.state.zones = result.updatedZones;
+    this.refreshEdgeWeatherAndRoutes();
+    this.recordEvent({
+      fromAgent: 'WeatherHazardAgent',
+      toAgent: 'CoordinatorAgent',
+      eventType: 'WEATHER_ALERT',
+      summary:
+        result.source === 'open-meteo'
+          ? `Live Open-Meteo weather telemetry synced (${result.liveCount} zones)`
+          : 'Retained deterministic storm simulation weather telemetry',
+      reasoning: 'Re-evaluated road edge flood & wind thresholds across all 11 corridors.',
     });
+    this.state.lastUpdatedAt = new Date().toISOString();
+    return {
+      source: result.source,
+      liveCount: result.liveCount,
+      snapshot: this.getSnapshot(),
+    };
   }
 }
 

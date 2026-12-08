@@ -367,7 +367,7 @@ describe('AEGIS-Swarm Multi-Agent Core', () => {
 
     it('splits heavy single-depot cargo across multiple vehicles when payload exceeds single vehicle capacity', async () => {
       const coordinator = new CoordinatorAgent(createDeterministicOrchestrator());
-      // Kakinada depot has 2000L potable water above its 400L reserve floor (1600kg > largest truck 1200kg)
+      // Single depot payload exceeding one vehicle's maxPayloadKg splits across multiple units
       const res = await coordinator.submitOrder({
         rawPrompt: 'Urgent massive 1500 liters potable water delivery to East Flood Camp',
         targetZoneId: 'zone-eastcamp',

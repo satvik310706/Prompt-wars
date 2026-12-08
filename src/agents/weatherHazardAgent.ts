@@ -100,7 +100,7 @@ export class WeatherHazardAgent {
 
     for (const vehicle of vehicles) {
       if (vehicle.status !== 'EN_ROUTE' && vehicle.status !== 'REROUTED') continue;
-      const currentZoneIdx = vehicle.activeRouteZoneIds.indexOf(vehicle.currentZoneId);
+      const currentZoneIdx = vehicle.activeRouteZoneIds.lastIndexOf(vehicle.currentZoneId);
       const remainingEdgeIds =
         currentZoneIdx >= 0
           ? vehicle.activeRouteEdgeIds.slice(currentZoneIdx)

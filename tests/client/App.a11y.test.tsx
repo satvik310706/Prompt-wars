@@ -236,6 +236,13 @@ describe('AEGIS-Swarm Mission Control UI and accessibility', () => {
     expect(screen.getByText(/Multi-depot split/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open Google Maps Nav/i })).toHaveAttribute('target', '_blank');
     await auditCurrentPage();
+
+    // Structured overrides + category-accurate population demand calculator
+    fireEvent.click(screen.getByRole('button', { name: /Add structured overrides/i }));
+    fireEvent.change(screen.getByLabelText(/Supply category/i), { target: { value: 'insulin_cold_chain' } });
+    fireEvent.change(screen.getByLabelText(/People affected/i), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: /Estimate demand from population/i }));
+    expect(screen.getByLabelText(/Quantity/i)).toHaveValue(20);
   });
 
   it('navigates Operations tabs, Dark theme & AEGIS Copilot with zero axe violations', async () => {

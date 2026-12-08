@@ -200,7 +200,7 @@ export function buildLiveRagCorpus(snapshot: SwarmStateSnapshot): RagChunk[] {
     provenance: snapshot.database?.durable ? 'LIVE' : 'SIMULATED',
     priorityBoost: 1.4,
     text: snapshot.database
-      ? `Active database engine: ${snapshot.database.driver.toUpperCase()} (${snapshot.database.location}, durable=${snapshot.database.durable}). Orders: ${snapshot.database.ordersCount}, audit logs: ${snapshot.database.auditLogsCount}. Firebase client configured: ${snapshot.database.firestoreClientConfigured}.${snapshot.database.lastError ? ` Status note: ${snapshot.database.lastError}` : ''}`
+      ? `Active database engine: ${snapshot.database.driver.toUpperCase()} (${snapshot.database.location}, durable=${snapshot.database.durable}). Orders: ${snapshot.database.ordersCount}, audit logs: ${snapshot.database.auditLogsCount}. Firebase client configured: ${snapshot.database.firestoreClientConfigured}.${snapshot.database.lastError ? ` Status note: ${sanitizeSecretPatterns(snapshot.database.lastError)}` : ''}`
       : 'Database metadata pending initialization; query /api/database/status.',
   });
 
