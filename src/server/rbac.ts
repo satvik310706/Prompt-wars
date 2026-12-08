@@ -38,7 +38,10 @@ export function extractOperator(req: Request): { role: OperatorRole; name: strin
     }
   }
 
-  const nameHeader = String(req.header('x-operator-name') ?? '').trim().slice(0, 60);
+  const nameHeader = String(req.header('x-operator-name') ?? '')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, 60);
   const name = nameHeader || (role === 'VIEWER' ? 'Read-Only Observer' : 'Duty Coordinator');
   return { role, name };
 }

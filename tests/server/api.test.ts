@@ -310,6 +310,19 @@ describe('Express API Integration & Security Suite', () => {
       delete process.env.OPERATOR_API_TOKEN;
     }
 
+    // extractOperator strips ASCII control characters (prevents audit log forging)
+    const { extractOperator } = await import('../../src/server/rbac');
+    const mockReq = {
+      header: (name: string) => {
+        if (name.toLowerCase() === 'x-operator-role') return 'EMERGENCY_COORDINATOR';
+        if (name.toLowerCase() === 'x-operator-name') return 'Bad\r\nFakeLog\u0000Actor';
+        return undefined;
+      },
+    } as unknown as import('express').Request;
+    const sanitizedActor = extractOperator(mockReq);
+    expect(sanitizedActor.name).toBe('BadFakeLogActor');
+    expect(sanitizedActor.name).not.toMatch(/[\r\n\u0000]/);
+
     // VIEWER /api/chat returns 200 without mutating auditLogs
     const auditBeforeChat = (await request(app).get('/api/state')).body.auditLogs.length;
     const viewerChat = await request(app)

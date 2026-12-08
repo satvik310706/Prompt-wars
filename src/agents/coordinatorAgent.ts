@@ -8,7 +8,6 @@ import {
   ExecutionMode,
   OperatorRole,
   ReliefOrder,
-  RoutePlan,
   ScenarioTriggerId,
   StockAllocation,
   SwarmStateSnapshot,

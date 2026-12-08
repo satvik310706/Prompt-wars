@@ -14,7 +14,7 @@ build/
 out/
 .next/
 *.tsbuildinfo
-api/index.js
+api/bundle.mjs
 
 # Test & coverage artifacts
 coverage/

@@ -30,7 +30,7 @@ describe('AEGIS-Swarm Mission Control UI and accessibility', () => {
       { provider: 'deterministic', configured: true, circuitState: 'CLOSED', successCount: 0, failureCount: 0, lastModel: 'aegis-deterministic-rules-v1' },
     ];
 
-    global.fetch = vi.fn(async (input, init) => {
+    global.fetch = vi.fn(async (input, _init) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url === '/api/state') return new Response(JSON.stringify(initial), { status: 200 });
       if (url === '/api/location/anchor') {

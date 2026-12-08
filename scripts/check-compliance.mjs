@@ -85,7 +85,7 @@ for (const relPath of trackedFiles) {
 const gitDirBytes = getDirSizeBytes(path.join(root, '.git'));
 const workingExcludingIgnoredBytes = getDirSizeBytes(
   root,
-  new Set(['.git', 'node_modules', '.venv', 'venv', 'dist', 'build', 'coverage'])
+  new Set(['.git', 'node_modules', '.venv', 'venv', 'dist', 'build', 'coverage', 'bundle.mjs'])
 );
 const totalComparableBytes = Math.max(trackedBytes, workingExcludingIgnoredBytes) + gitDirBytes;
 

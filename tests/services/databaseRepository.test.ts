@@ -77,7 +77,7 @@ describe('Real SQLite Database Persistence & Server Restart Recovery', () => {
     process.env.VITE_FIREBASE_API_KEY = 'fake-firebase-key';
     delete process.env.VITEST;
 
-    const mockFetch = (async (url: string, init?: RequestInit) => {
+    const mockFetch = (async (_url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
       if (method === 'GET') {
         const saved = store.get('network_snapshots/current');
@@ -169,6 +169,28 @@ describe('Real SQLite Database Persistence & Server Restart Recovery', () => {
       expect(state.body.orders.some((o: { id: string }) => o.id === savedId)).toBe(true);
     } finally {
       process.env.VITEST = prevVitest;
+    }
+  });
+
+  it('prunes stale relief_orders rows in SQLite when orders reset to empty', async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-sqlite-prune-'));
+    const dbFile = path.join(tempDir, 'aegis-prune.db');
+    const repo = new HybridStateRepository({ driver: 'sqlite', sqlitePath: dbFile });
+    try {
+      const { app, ready } = createApp({ llm: new LLMOrchestrator(), enableRateLimit: false, repository: repo });
+      await ready;
+
+      const created = await request(app).post('/api/orders').send({
+        rawPrompt: 'Harbor clinic needs 40L potable water immediately.',
+      });
+      expect(created.status).toBe(201);
+      expect(created.body.snapshot.database.ordersCount).toBe(1);
+
+      const clearedSnapshot = { ...created.body.snapshot, orders: [] };
+      await repo.saveSnapshot(clearedSnapshot);
+      expect(repo.getStatus().ordersCount).toBe(0);
+    } finally {
+      await repo.close();
     }
   });
 });
