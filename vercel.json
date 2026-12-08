@@ -14,7 +14,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/((?!assets/|favicon\\.svg).*)",
+      "source": "/((?!assets/|favicon\\.svg|robots\\.txt).*)",
       "destination": "/index.html"
     }
   ]

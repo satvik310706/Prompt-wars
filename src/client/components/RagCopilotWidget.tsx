@@ -414,7 +414,7 @@ export function RagCopilotWidget({
         className={`copilot-launcher ${open ? 'is-open' : ''}`}
         aria-expanded={open}
         aria-controls="aegis-copilot-drawer"
-        aria-label={open ? 'Minimize AEGIS Copilot' : 'Open AEGIS Copilot RAG chat'}
+        aria-label={open ? 'AEGIS Copilot Live RAG Assistant — Minimize chat' : 'AEGIS Copilot Live RAG Assistant — Open chat'}
         onClick={() => setOpen((prev) => !prev)}
       >
         <ChatbotCopilotLogo size={28} animated={loading} />

@@ -13,6 +13,7 @@ import {
   ReliefOrder,
   SwarmStateSnapshot,
 } from '../shared/types';
+import { DEFAULT_ANCHOR_REGION } from '../shared/networkData';
 import { AssistantPanel } from './components/AssistantPanel';
 import { AegisBrandLogo } from './components/BrandLogos';
 import { DisasterMap } from './components/DisasterMap';
@@ -172,14 +173,17 @@ export function App() {
 
   useEffect(() => {
     let mounted = true;
-    void initFirebaseClient().then((res) => {
-      if (mounted) {
-        setFirestoreWriteStatus(res.enabled ? 'configured' : 'not-configured');
-        setFirebaseProject(res.enabled ? res.projectId ?? null : null);
-      }
-    });
+    const timer = window.setTimeout(() => {
+      void initFirebaseClient().then((res) => {
+        if (mounted) {
+          setFirestoreWriteStatus(res.enabled ? 'configured' : 'not-configured');
+          setFirebaseProject(res.enabled ? res.projectId ?? null : null);
+        }
+      });
+    }, 1500);
     return () => {
       mounted = false;
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -299,23 +303,21 @@ export function App() {
       <a className="skip-link" href="#main-content">Skip to Command Center content</a>
       <header className="topbar">
         <div className="topbar-inner">
-          <a href="#overview" className="brand-group" aria-label="AEGIS-Swarm overview" onClick={(event) => { event.preventDefault(); navigateToPage('overview'); }}>
+          <a href="#overview" className="brand-group" onClick={(event) => { event.preventDefault(); navigateToPage('overview'); }}>
             <AegisBrandLogo size={38} className="brand-logo-emblem" />
             <span className="brand-copy">
               <span className="brand-title">AEGIS <span>SWARM</span></span>
               <span className="brand-subtitle">Relief operations · PS 02</span>
             </span>
           </a>
-          {snapshot && (
-            <LocationBar
-              anchorRegion={snapshot.anchorRegion}
-              autoLive={autoLive}
-              busy={busy}
-              onToggleAutoLive={() => setAutoLive((previous) => !previous)}
-              onAnchorLocation={handleAnchorLocation}
-              onReportMessage={(kind, text) => setBanner({ kind, text })}
-            />
-          )}
+          <LocationBar
+            anchorRegion={snapshot?.anchorRegion ?? DEFAULT_ANCHOR_REGION}
+            autoLive={autoLive}
+            busy={busy}
+            onToggleAutoLive={() => setAutoLive((previous) => !previous)}
+            onAnchorLocation={handleAnchorLocation}
+            onReportMessage={(kind, text) => setBanner({ kind, text })}
+          />
           <div className="topbar-controls">
             <label className="visually-hidden" htmlFor="operator-role-select">Operator RBAC role</label>
             <select

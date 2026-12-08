@@ -51,11 +51,12 @@ export function IntroductionPage({ onNavigate }: IntroductionPageProps) {
     let context: { revert: () => void } | undefined;
     let splitText: { revert: () => void } | undefined;
 
-    void Promise.all([
-      import('gsap'),
-      import('gsap/SplitText'),
-      import('gsap/Physics2DPlugin'),
-    ]).then(([gsapModule, splitTextModule, physicsModule]) => {
+    const timer = window.setTimeout(() => {
+      void Promise.all([
+        import('gsap'),
+        import('gsap/SplitText'),
+        import('gsap/Physics2DPlugin'),
+      ]).then(([gsapModule, splitTextModule, physicsModule]) => {
       if (cancelled || !pageRef.current) return;
 
       const { gsap } = gsapModule;
@@ -122,12 +123,14 @@ export function IntroductionPage({ onNavigate }: IntroductionPageProps) {
           );
         });
       }, pageRef);
-    }).catch(() => {
-      // The introduction remains fully readable when optional motion code is unavailable.
-    });
+      }).catch(() => {
+        // The introduction remains fully readable when optional motion code is unavailable.
+      });
+    }, 80);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
       splitText?.revert();
       context?.revert();
     };

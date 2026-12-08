@@ -247,7 +247,7 @@ describe('AEGIS-Swarm Mission Control UI and accessibility', () => {
 
   it('navigates Operations tabs, Dark theme & AEGIS Copilot with zero axe violations', async () => {
     const { container } = render(<App />);
-    await waitFor(() => expect(screen.getByRole('link', { name: /Operations/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('link', { name: /Operations Swarm/i })).toBeInTheDocument());
 
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null);
     const auditCurrentPage = async () => {
@@ -255,7 +255,7 @@ describe('AEGIS-Swarm Mission Control UI and accessibility', () => {
       expect(results.violations).toEqual([]);
     };
 
-    fireEvent.click(screen.getByRole('link', { name: /Operations/i }));
+    fireEvent.click(screen.getByRole('link', { name: /Operations Swarm/i }));
     await screen.findByRole('tablist', { name: /Operational data views/i });
     const swarmTab = screen.getByRole('tab', { name: /Swarm feed/i });
     expect(swarmTab).toHaveAttribute('aria-selected', 'true');
@@ -275,7 +275,7 @@ describe('AEGIS-Swarm Mission Control UI and accessibility', () => {
     expect(screen.getByRole('button', { name: /Light theme/i })).toHaveAttribute('aria-pressed', 'true');
     expect((container.firstElementChild as HTMLElement).dataset.highContrast).toBe('true');
 
-    fireEvent.click(screen.getByRole('button', { name: /Open AEGIS Copilot RAG chat/i }));
+    fireEvent.click(screen.getByRole('button', { name: /AEGIS Copilot Live RAG Assistant/i }));
     await screen.findByRole('dialog', { name: /AEGIS Live RAG Copilot/i });
     const chatInput = screen.getByLabelText(/Ask AEGIS Copilot about live disaster operations/i);
     fireEvent.change(chatInput, { target: { value: 'Which roads are closed right now?' } });
