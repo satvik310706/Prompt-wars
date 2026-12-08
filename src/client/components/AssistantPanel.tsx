@@ -128,7 +128,14 @@ export function AssistantPanel({
 
   const applyPopulationEstimate = () => {
     const people = Math.max(10, Math.min(50000, Number(headcount) || 120));
-    const qty = Math.min(10000, itemCategory === 'potable_water' ? people * 3 : itemCategory === 'emergency_rations' ? people * 2 : Math.ceil(people / 10));
+    const qtyByCategory: Record<SupplyCategory, number> = {
+      potable_water: Math.min(10000, people * 3),
+      emergency_rations: Math.min(10000, people * 2),
+      trauma_kits: Math.max(5, Math.min(10000, Math.ceil(people / 10))),
+      insulin_cold_chain: Math.max(10, Math.min(5000, Math.ceil(people / 5))),
+      solar_generators: Math.max(1, Math.min(20, Math.ceil(people / 250))),
+    };
+    const qty = qtyByCategory[itemCategory];
     setItemQuantity(String(qty));
     setDemandFormulaNote(`Calculated ${qty} ${SUPPLY_CATALOG[itemCategory].unit} deterministically for ${people} residents (1-day baseline).`);
   };
@@ -433,6 +440,7 @@ export function AssistantPanel({
                     <p>{route.zonePath.map(routeZoneName).join(' → ')}</p>
                     <a href={route.googleMapsNavUrl} target="_blank" rel="noreferrer" className="map-nav-link">
                       Open Google Maps Nav <ExternalLink size={13} aria-hidden="true" />
+                      <span className="visually-hidden"> (opens in new tab)</span>
                     </a>
                   </li>
                 ))}

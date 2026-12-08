@@ -88,6 +88,9 @@ export function App() {
     if (subTab) setOperationsTab(subTab);
     setActivePage(page);
     if (window.location.hash !== `#${page}`) window.location.hash = page;
+    window.requestAnimationFrame(() => {
+      document.getElementById('main-content')?.focus({ preventScroll: false });
+    });
   };
 
   useEffect(() => {
@@ -356,7 +359,7 @@ export function App() {
         />
         <main id="main-content" className="main-container" tabIndex={-1}>
           {banner && (
-            <div role="status" aria-live="assertive" className={'alert-banner alert-banner-' + banner.kind}>
+            <div role="alert" aria-live="assertive" className={'alert-banner alert-banner-' + banner.kind}>
               <span>{banner.text}</span>
               <button type="button" className="btn btn-sm" onClick={() => setBanner(null)}>Dismiss</button>
             </div>

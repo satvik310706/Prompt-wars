@@ -136,7 +136,7 @@ function drawNetworkOverlays(
       lineCap: 'round',
       lineJoin: 'round',
     })
-      .bindTooltip(`${edge.name} · ${edge.status} · ${edge.distanceKm} km`, { sticky: true, className: 'aegis-map-tooltip' })
+      .bindTooltip(`${escapeMarkup(edge.name)} · ${edge.status} · ${edge.distanceKm} km`, { sticky: true, className: 'aegis-map-tooltip' })
       .addTo(overlay);
   }
 
@@ -159,6 +159,12 @@ function drawNetworkOverlays(
     element?.setAttribute('role', 'button');
     element?.setAttribute('aria-label', `Select ${zone.name}, ${zone.weather.severity.toLowerCase()}, flood depth ${zone.weather.floodDepthCm} centimeters`);
     element?.setAttribute('aria-pressed', String(selected));
+    element?.addEventListener('keydown', (event) => {
+      if (event.key === ' ') {
+        event.preventDefault();
+        onSelectZone(zone.id);
+      }
+    });
     marker.on('click', () => onSelectZone(zone.id));
   }
 
@@ -258,27 +264,7 @@ function drawNetworkOverlays(
         zIndexOffset: 1200,
       }).addTo(overlay);
       arrow.getElement()?.setAttribute('aria-hidden', 'true');
-
-      if (!reducedMotion) {
-        let startTime: number | null = null;
-        let frameId = 0;
-        const duration = 4200;
-        const animatePreview = (timestamp: number) => {
-          animationFrames.delete(frameId);
-          startTime ??= timestamp;
-          const phase = ((timestamp - startTime) % duration) / duration;
-          const reverse = phase >= 0.5;
-          const progress = reverse ? 1 - (phase - 0.5) * 2 : phase * 2;
-          const point = routePointAtProgress(leaflet, map, points, progress);
-          const bearing = point.bearing + (reverse ? 180 : 0);
-          arrow.setLatLng([point.position.lat, point.position.lng]);
-          arrow.getElement()?.querySelector<HTMLElement>('.aegis-convoy-glyph')?.style.setProperty('--arrow-bearing', bearing + 'deg');
-          frameId = window.requestAnimationFrame(animatePreview);
-          animationFrames.add(frameId);
-        };
-        frameId = window.requestAnimationFrame(animatePreview);
-        animationFrames.add(frameId);
-      }
+      arrow.getElement()?.querySelector<HTMLElement>('.aegis-convoy-glyph')?.style.setProperty('--arrow-bearing', initial.bearing + 'deg');
     }
   }
 
@@ -341,7 +327,6 @@ export function NetworkLeafletMap({
       baseLayer.addTo(map);
       leaflet.tileLayer(referenceTileUrl, { maxZoom: 16, className: 'aegis-basemap-labels' }).addTo(map);
       overlayRef.current = leaflet.layerGroup().addTo(map);
-      mapRef.current = map;
       setMapReady(true);
 
       const resizeMap = () => map.invalidateSize({ pan: false });

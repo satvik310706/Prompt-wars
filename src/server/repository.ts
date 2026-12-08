@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Pool } from 'pg';
@@ -152,6 +153,7 @@ export class HybridStateRepository implements StateRepository {
   private depotsCount = 3;
   private lastError?: string;
   private lastSavedAt?: string;
+  private lastSavedDigest = '';
 
   constructor(private readonly options: RepositoryOptions = {}) {}
 
@@ -372,6 +374,10 @@ export class HybridStateRepository implements StateRepository {
     const { database: _omitDb, ...serializable } = snapshot;
     const now = snapshot.lastUpdatedAt || new Date().toISOString();
     const snapshotJson = JSON.stringify(serializable);
+    const digest = crypto.createHash('sha1').update(snapshotJson).digest('hex');
+    if (digest === this.lastSavedDigest) {
+      return;
+    }
 
     this.latestSnapshot = snapshot;
     this.depotsCount = snapshot.depots.length;
@@ -396,25 +402,46 @@ export class HybridStateRepository implements StateRepository {
         if (snapshot.orders.length === 0) {
           await client.query('DELETE FROM relief_orders');
         } else {
-          const orderIds = snapshot.orders.map((order) => order.id);
+          const orderIds = snapshot.orders.map((o) => o.id);
           await client.query('DELETE FROM relief_orders WHERE id <> ALL($1::text[])', [orderIds]);
-          for (const order of snapshot.orders) {
-            await client.query(
-              `INSERT INTO relief_orders (id, target_zone_id, target_zone_name, urgency, priority_score, status, ai_provider, payload_json, created_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-               ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, payload_json = EXCLUDED.payload_json`,
-              toOrderRowParams(order)
-            );
-          }
+          await client.query(
+            `INSERT INTO relief_orders (id, target_zone_id, target_zone_name, urgency, priority_score, status, ai_provider, payload_json, created_at)
+             SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::int[], $6::text[], $7::text[], $8::text[], $9::text[])
+             ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, payload_json = EXCLUDED.payload_json`,
+            [
+              orderIds,
+              snapshot.orders.map((o) => o.targetZoneId),
+              snapshot.orders.map((o) => o.targetZoneName),
+              snapshot.orders.map((o) => o.urgency),
+              snapshot.orders.map((o) => o.priorityScore),
+              snapshot.orders.map((o) => o.status),
+              snapshot.orders.map((o) => o.aiProviderUsed),
+              snapshot.orders.map((o) => JSON.stringify(o)),
+              snapshot.orders.map((o) => o.createdAt),
+            ]
+          );
         }
-        for (const entry of snapshot.auditLogs ?? []) {
+        const logs = snapshot.auditLogs ?? [];
+        if (logs.length > 0) {
           await client.query(
             `INSERT INTO audit_logs (id, actor_role, actor_name, action, entity_type, entity_id, summary, idempotency_key, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,
-            toAuditLogRowParams(entry)
+             SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[])
+             ON CONFLICT (id) DO NOTHING`,
+            [
+              logs.map((e) => e.id),
+              logs.map((e) => e.actorRole),
+              logs.map((e) => e.actorName),
+              logs.map((e) => e.action),
+              logs.map((e) => e.entityType),
+              logs.map((e) => e.entityId),
+              logs.map((e) => e.summary),
+              logs.map((e) => e.idempotencyKey ?? null),
+              logs.map((e) => e.timestamp),
+            ]
           );
         }
         await client.query('COMMIT');
+        this.lastSavedDigest = digest;
         await this.refreshRowCounts();
       } catch (err) {
         await client.query('ROLLBACK').catch(() => {});
@@ -482,6 +509,9 @@ export class HybridStateRepository implements StateRepository {
         });
         if (!res.ok) {
           this.lastError = `Firestore save HTTP ${res.status}`;
+        } else {
+          this.lastError = undefined;
+          this.lastSavedDigest = digest;
         }
       } catch (err) {
         this.lastError = err instanceof Error ? err.message : 'Firestore write failed';

@@ -603,7 +603,12 @@ export class CoordinatorAgent {
     this.recordAudit({
       actorRole,
       actorName: requesterName,
-      action: resolvedStatus === 'PENDING_APPROVAL' ? 'PLAN_PROPOSED' : 'ORDER_DISPATCHED',
+      action:
+        resolvedStatus === 'PENDING_APPROVAL'
+          ? 'PLAN_PROPOSED'
+          : resolvedStatus === 'BLOCKED'
+            ? 'ORDER_BLOCKED'
+            : 'ORDER_DISPATCHED',
       entityType: 'ORDER',
       entityId: order.id,
       summary: `${resolvedStatus} for ${targetZone.name} (${committedAllocations.length} depot allocation(s), ${routes.length} vehicle(s))`,
@@ -639,6 +644,9 @@ export class CoordinatorAgent {
     const order = this.state.orders.find((o) => o.id === orderId);
     if (!order) {
       throw new NotFoundError(`Order ${orderId} not found.`);
+    }
+    if (order.routes.length === 0 || order.supervisorReport?.recommendation === 'REJECTED') {
+      throw new ConflictError('Order has no valid safe route or failed supervisor policy checks.');
     }
 
     this.refreshEdgeWeatherAndRoutes();
@@ -754,7 +762,8 @@ export class CoordinatorAgent {
       throw new ConflictError(`Cannot cancel order in terminal state ${order.status}.`);
     }
 
-    if (order.status === 'DISPATCHED' || order.status === 'PARTIAL_DISPATCH') {
+    const hadCommittedResources = order.status === 'DISPATCHED' || order.status === 'PARTIAL_DISPATCH';
+    if (hadCommittedResources) {
       this.inventoryAgent.rollback(this.state.depots, order.allocations);
       for (const vehicle of this.state.vehicles) {
         if (vehicle.assignedOrderId === order.id) {
@@ -787,7 +796,9 @@ export class CoordinatorAgent {
       action: 'ORDER_CANCELLED_ROLLBACK',
       entityType: 'ORDER',
       entityId: order.id,
-      summary: `Cancelled ${order.id}: restored allocated cargo and returned units to IDLE.`,
+      summary: hadCommittedResources
+        ? `Cancelled ${order.id}: restored allocated cargo and returned units to IDLE.`
+        : `Cancelled ${order.id} prior to stock deduction.`,
     });
 
     return { order, snapshot: this.getSnapshot() };

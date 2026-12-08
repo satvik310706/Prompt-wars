@@ -62,7 +62,7 @@ export function OverviewCharts({
           </div>
           <BarChart3 size={18} aria-hidden="true" />
         </div>
-        <div className="supply-chart-list" role="img" aria-label="Operational supply stock versus emergency reserve floor across active depots">
+        <div className="supply-chart-list" aria-label="Operational supply stock versus emergency reserve floor across active depots">
           {supplyTotals.map((row) => {
             const totalPct = Math.min(100, Math.round((row.total / row.maxScale) * 100));
             const reservePct = Math.min(100, Math.round((row.reserve / row.maxScale) * 100));
@@ -131,7 +131,14 @@ export function OverviewCharts({
                       <span><strong>{v.callsign}</strong> · {v.status.replaceAll('_', ' ')}</span>
                       <strong>ETA {v.remainingMinutes} min</strong>
                     </div>
-                    <div className="progress-track">
+                    <div
+                      className="progress-track"
+                      role="progressbar"
+                      aria-label={`${v.callsign} route completion`}
+                      aria-valuenow={elapsedPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
                       <div className="progress-fill" style={{ width: `${elapsedPct}%` }} />
                     </div>
                   </li>

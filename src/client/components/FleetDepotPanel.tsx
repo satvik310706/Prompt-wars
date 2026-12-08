@@ -251,8 +251,9 @@ export function FleetDepotPanel({
                         <div className="fleet-route">
                           <span>{vehicle.remainingMinutes} min · {vehicle.activeRouteZoneIds.map((zoneId) => zonesById.get(zoneId) ?? zoneId).join(' → ')}</span>
                           {vehicle.googleMapsNavUrl && (
-                            <a href={vehicle.googleMapsNavUrl} target="_blank" rel="noreferrer" aria-label={`Open Google Maps route for ${vehicle.callsign}`}>
+                            <a href={vehicle.googleMapsNavUrl} target="_blank" rel="noreferrer" aria-label={`Open Google Maps route for ${vehicle.callsign} (opens in new tab)`}>
                               Maps <ExternalLink size={12} aria-hidden="true" />
+                              <span className="visually-hidden"> (opens in new tab)</span>
                             </a>
                           )}
                         </div>

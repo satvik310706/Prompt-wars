@@ -74,9 +74,15 @@ export function registerDispatchRoutes({
     }
   });
 
+  const VALID_ORDER_ID = /^ord-[a-z0-9-]{4,36}$/i;
+
   app.post('/api/orders/:id/approve', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const orderId = String(req.params.id ?? '').trim();
+      if (!VALID_ORDER_ID.test(orderId)) {
+        res.status(400).json({ error: 'Invalid order id format.' });
+        return;
+      }
       const actor = await guardWriteRole(req, res, orderId);
       if (!actor) return;
       const result = coordinator.approveOrder(orderId, actor);
@@ -90,11 +96,18 @@ export function registerDispatchRoutes({
   app.post('/api/orders/:id/reject', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const orderId = String(req.params.id ?? '').trim();
+      if (!VALID_ORDER_ID.test(orderId)) {
+        res.status(400).json({ error: 'Invalid order id format.' });
+        return;
+      }
       const actor = await guardWriteRole(req, res, orderId);
       if (!actor) return;
       const parsed = DecisionReasonSchema.safeParse(req.body ?? {});
-      const reason = parsed.success ? parsed.data.reason : undefined;
-      const result = coordinator.rejectOrder(orderId, actor, reason);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid rejection reason' });
+        return;
+      }
+      const result = coordinator.rejectOrder(orderId, actor, parsed.data.reason);
       const snapshot = await broadcastState(result.snapshot);
       res.json({ order: result.order, snapshot });
     } catch (err) {
@@ -105,11 +118,18 @@ export function registerDispatchRoutes({
   app.post('/api/orders/:id/cancel', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const orderId = String(req.params.id ?? '').trim();
+      if (!VALID_ORDER_ID.test(orderId)) {
+        res.status(400).json({ error: 'Invalid order id format.' });
+        return;
+      }
       const actor = await guardWriteRole(req, res, orderId);
       if (!actor) return;
       const parsed = DecisionReasonSchema.safeParse(req.body ?? {});
-      const reason = parsed.success ? parsed.data.reason : undefined;
-      const result = coordinator.cancelOrder(orderId, actor, reason);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid cancellation reason' });
+        return;
+      }
+      const result = coordinator.cancelOrder(orderId, actor, parsed.data.reason);
       const snapshot = await broadcastState(result.snapshot);
       res.json({ order: result.order, snapshot });
     } catch (err) {

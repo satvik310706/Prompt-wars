@@ -367,5 +367,32 @@ describe('Express API Integration & Security Suite', () => {
       }
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+
+    // /api/state never leaks raw provider lastError; :id validation & malformed JSON return 400
+    const stateCheck = await request(app).get('/api/state');
+    for (const provider of stateCheck.body.providers) {
+      expect(provider.lastError).toBeUndefined();
+    }
+
+    const badOrderId = await request(app).post('/api/orders/not-valid-id!!/approve').send({});
+    expect(badOrderId.status).toBe(400);
+
+    const badRejectReason = await request(app)
+      .post('/api/orders/ord-12345678/reject')
+      .send({ reason: 'x'.repeat(500) });
+    expect(badRejectReason.status).toBe(400);
+
+    const badDemand = await request(app).get('/api/orders/demand-estimate?headcount=-5');
+    expect(badDemand.status).toBe(400);
+
+    const malformedJson = await request(app)
+      .post('/api/orders')
+      .set('Content-Type', 'application/json')
+      .send('{"rawPrompt":');
+    expect(malformedJson.status).toBe(400);
+
+    const citySearch = await request(app).get('/api/location/search?q=Kakinada');
+    expect(citySearch.status).toBe(200);
+    expect(Array.isArray(citySearch.body.results)).toBe(true);
   });
 });

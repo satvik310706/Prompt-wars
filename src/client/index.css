@@ -190,6 +190,7 @@ summary:focus-visible,
 .city-input-wrap svg { flex: 0 0 auto; }
 .city-search-input { min-width: 0; border: 0 !important; background: transparent !important; padding: 0.4rem 0.3rem 0.4rem 0 !important; box-shadow: none !important; }
 .city-search-input:focus-visible { outline: none; }
+.city-input-wrap:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .city-search-submit { padding-inline: 0.58rem; }
 .stream-toggle { white-space: nowrap; }
 .stream-toggle.is-active { color: var(--accent-strong); background: var(--accent-soft); }
@@ -395,6 +396,7 @@ summary:focus-visible,
 }
 .command-input { display: block; min-height: 100px; resize: vertical; border: 0; border-radius: 0; background: transparent; padding: 0.85rem 0.9rem 0.55rem; box-shadow: none; line-height: 1.55; }
 .command-input:focus-visible { outline: 0; }
+.command-composer:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .command-input::placeholder { color: var(--ink-muted); opacity: 0.85; }
 .composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.55rem; border-top: 1px solid var(--line); padding: 0.55rem 0.62rem 0.62rem 0.9rem; }
 .composer-hint { color: var(--ink-muted); font-size: 0.65rem; }
@@ -1801,7 +1803,7 @@ summary:focus-visible,
   color: #fff;
   line-height: 35px;
 }
-.aegis-leaflet-map .leaflet-bar a:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
+.aegis-leaflet-map .leaflet-bar a:focus-visible { outline: 3px solid #0b4f3a; outline-offset: -4px; }
 .leaflet-map-live-chip {
   top: 0.9rem;
   left: 0.9rem;
@@ -1840,7 +1842,7 @@ summary:focus-visible,
 .aegis-zone-icon.label-left .aegis-zone-label { top: 50%; right: 38px; left: auto; transform: translateY(-50%); text-align: right; }
 .aegis-zone-icon.label-top .aegis-zone-label { top: auto; bottom: 38px; left: 50%; transform: translateX(-50%); text-align: center; }
 .aegis-zone-icon.label-bottom .aegis-zone-label { top: 38px; left: 50%; transform: translateX(-50%); text-align: center; }
-.aegis-zone-icon:focus-visible { z-index: 2000 !important; outline: 3px solid #fff; outline-offset: 4px; border-radius: 50%; }
+.aegis-zone-icon:focus-visible { z-index: 2000 !important; outline: 3px solid #0b4f3a; outline-offset: 4px; border-radius: 50%; }
 .aegis-zone-icon.is-selected .aegis-zone-label { border-color: #c7f1da; background: #183d32; }
 .aegis-zone-icon.is-hazard, .aegis-zone-icon.is-closed { --zone-color: #ff876d; }
 .aegis-zone-icon.is-caution { --zone-color: #f8cb67; }

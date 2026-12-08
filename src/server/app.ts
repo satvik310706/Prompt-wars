@@ -61,6 +61,7 @@ export function createApp(options: CreateAppOptions = {}): {
 
   const withDbSnapshot = (snapshot: SwarmStateSnapshot): SwarmStateSnapshot => ({
     ...snapshot,
+    providers: snapshot.providers.map(({ lastError: _lastError, ...safeProvider }) => safeProvider),
     database: repo.getStatus(),
   });
 
@@ -134,7 +135,7 @@ export function createApp(options: CreateAppOptions = {}): {
           return;
         }
         const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-        const isAllowedVercel = /^https:\/\/prompt-wars[a-z0-9-]*\.vercel\.app$/i.test(origin);
+        const isAllowedVercel = /^https:\/\/prompt-wars(-[a-z0-9-]+-satvik310706s-projects|-jet)?\.vercel\.app$/i.test(origin);
         if (allowedOrigins.has(origin) || isLocal || isAllowedVercel) {
           callback(null, true);
         } else {

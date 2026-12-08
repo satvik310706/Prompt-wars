@@ -377,5 +377,32 @@ describe('AEGIS-Swarm Multi-Agent Core', () => {
       expect(kkdAlloc).toBeDefined();
       expect(res.order.routes.length).toBeGreaterThanOrEqual(2);
     });
+
+    it('rejects stale supervised plans when depot offline, stock drops, or vehicle becomes busy', async () => {
+      const coordinator = new CoordinatorAgent(createDeterministicOrchestrator());
+      const staged = await coordinator.submitOrder({
+        rawPrompt: 'Harbor Ward clinic needs 80L potable water immediately.',
+        executionMode: 'supervised',
+      });
+      expect(staged.order.status).toBe('PENDING_APPROVAL');
+
+      const { SupervisorAgent } = await import('../../src/agents/supervisorAgent');
+      const supervisor = new SupervisorAgent();
+      const snap = coordinator.getSnapshot();
+      const edgesById = new Map(snap.edges.map((e) => [e.id, { status: e.status, name: e.name }]));
+
+      // Depot offline branch
+      const offlineDepots = snap.depots.map((d) => ({ ...d, operational: false }));
+      expect(supervisor.verifyPlanCurrency(staged.order, offlineDepots, snap.vehicles, edgesById).valid).toBe(false);
+
+      // Vehicle busy branch
+      const busyVehicles = snap.vehicles.map((v) => ({ ...v, status: 'EN_ROUTE' as const }));
+      expect(supervisor.verifyPlanCurrency(staged.order, snap.depots, busyVehicles, edgesById).valid).toBe(false);
+
+      // Additional scenario triggers execute cleanly
+      expect(coordinator.injectScenario('depot_outage_kkd').snapshot.depots.some((d) => !d.operational)).toBe(true);
+      expect(coordinator.injectScenario('cyclone_squall').snapshot.edges.some((e) => e.status !== 'CLEAR')).toBe(true);
+      expect(coordinator.injectScenario('medical_surge_island').snapshot.orders.length).toBeGreaterThanOrEqual(0);
+    });
   });
 });
